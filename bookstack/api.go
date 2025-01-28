@@ -1,6 +1,7 @@
 package bookstack
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -22,18 +23,18 @@ func NewApi(baseUrl string, tokenId string, tokenSecret string) *Api {
 	}
 }
 
-func createGetRequest(api Api, path string) (*http.Request, error) {
+func createGetRequest(api *Api, path string) (*http.Request, error) {
 	fullPath := strings.TrimRight(api.baseUrl, "/") + "/api/" + strings.TrimLeft(path, "/")
 	req, err := http.NewRequest("GET", fullPath, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	req.Header.Set("Authorization", fmt.Sprintf("%s:%s", api.tokenId, api.tokenSecret))
+	req.Header.Set("Authorization", fmt.Sprintf("Token %s:%s", api.tokenId, api.tokenSecret))
 	return req, nil
 }
 
-func GetList[M Model](api Api, path string) (*ListResponse[M], error) {
+func GetList(api *Api, path string) (*ListResponse, error) {
 	req, err := createGetRequest(api, path)
 	if err != nil {
 		return nil, err
@@ -44,5 +45,36 @@ func GetList[M Model](api Api, path string) (*ListResponse[M], error) {
 		return nil, err
 	}
 
-	return &ListResponse[M]{}, nil
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("recieved non-success status code %d", resp.StatusCode)
+	}
+
+	var data = &ListResponse{}
+
+	decoder := json.NewDecoder(resp.Body)
+	err = decoder.Decode(data)
+
+	return data, err
+}
+
+func GetListRecursive(api *Api, path string) ([]Entity, error) {
+	if strings.Contains(path, "?") {
+		path += "&count=500"
+	} else {
+		path += "?count=500"
+	}
+
+	var models []Entity
+	atEnd := false
+
+	for !atEnd {
+		resp, err := GetList(api, path)
+		if err != nil {
+			return nil, err
+		}
+		models = append(models, resp.Data...)
+		atEnd = resp.Total < 500
+	}
+
+	return models, nil
 }
