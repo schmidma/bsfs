@@ -4,12 +4,6 @@ A [FUSE](https://docs.kernel.org/filesystems/fuse.html) based filesystem which l
 
 Note: This is a demo project to test out the idea, and has not been written with lacking expertise of the language & APIs used while also missing tests, so it's prone to issues. Also, this should not be used for BookStack backup operations since this uses pages exports, which would lack much of the detail and metadata needed for actual BookStack backup.
 
-## Todo
-
-- Finish readme
-  - Download of binaries 
-- Add link from api-scripts repo, community scripts section
-
 ## Requirements
 
 - A linux system to run this on (Only tested on Fedora so far).
