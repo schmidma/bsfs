@@ -1,18 +1,20 @@
 # BookStack FileSystem
 
-A [FUSE](https://docs.kernel.org/filesystems/fuse.html) based filesystem which lists the contents of a BookStack instance via REST API exports. This allows browser via the books, chapters and pages of an instance like normal directories & files on a filesystem.
+A [FUSE](https://docs.kernel.org/filesystems/fuse.html) based filesystem which lists the contents of a BookStack instance via REST API exports. This allows browsing of BookStack books, chapters and pages like normal directories & files on a filesystem.
 
-Note: This is a demo project to test out the idea, and has not been written with lacking expertise of the language & APIs used while also missing tests, so it's prone to issues. Also, this should not be used for BookStack backup operations since this uses pages exports, which would lack much of the detail and metadata needed for actual BookStack backup.
+**Note:** This is a demo project to test out the idea, and has been written with lacking expertise of the language & APIs used while also missing tests, so it's prone to issues. Also, this should not be used for backup operations since this uses page exports, which would lack much of the detail and metadata needed for actual BookStack backup.
 
 ## Requirements
 
 - A linux system to run this on (Only tested on Fedora so far).
 - A BookStack instance, on a relatively recent version (tested on v25.02).
   - Working REST API access credentials for your instance.
+- A built copy of the application.
+  - You can find built binaries on [the releases](https://codeberg.org/bookstack/filesystem/releases) page. 
 
 ## Usage
 
-Run the application, passing in an existing directory path to use as the mount point:
+Run the executable, passing in an existing directory path to use as the mount point:
 
 ```bash
 ./bsfs [options] <mount-point>
@@ -27,9 +29,9 @@ Run the application, passing in an existing directory path to use as the mount p
 ./bsfs -base-url=https://docs.example.com -api-token-id=abc123 -api-token-secret=def456 /mnt/bookstack
 ```
 
-You'll need to configure access to your BookStack instance either through options, or via environment variables. See the [options](#options) section below for details of this.
+You'll need to configure access to your BookStack instance either through options, or via environment variables. See the [options](#options) section below for details.
 
-You can run `./bsfs --help` to show usage details on the command line.
+You can run with the `--help` flag to show usage details on the command line.
 
 ### Options
 
@@ -54,7 +56,8 @@ go build
 
 ## Known Issues
 
-- File sizes will often appear wrong, at least until files are accessed, due to not knowing actual sizes without performing (expensive) API requests.
+- File sizes will appear wrong, at least until files are accessed, due to not knowing actual sizes without performing (expensive) API requests.
+- Sometimes it won't unmount correctly, requiring a manual `sudo umount <path>`. 
 
 ## Contributions
 
