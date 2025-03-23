@@ -1,17 +1,15 @@
 package main
 
 import (
+	"bazil.org/fuse"
+	"bazil.org/fuse/fs"
+	_ "bazil.org/fuse/fs/fstestutil"
 	"bsfs/bookstack"
 	"context"
 	"flag"
 	"fmt"
 	"log"
 	"os"
-	"syscall"
-
-	"bazil.org/fuse"
-	"bazil.org/fuse/fs"
-	_ "bazil.org/fuse/fs/fstestutil"
 )
 
 func usage() {
@@ -21,6 +19,7 @@ func usage() {
 }
 
 var api *bookstack.Api
+var booksById map[uint64]*bookstack.Book
 
 func main() {
 	flag.Usage = usage
@@ -47,6 +46,7 @@ func main() {
 		"lgExMLtBMmkJp9EA3iP7SZpCWfpl2mNF",
 		"z0ERxcTSzB1o4n8vlz4jF1cDFpD5sNAH",
 	)
+	booksById = make(map[uint64]*bookstack.Book)
 
 	err = fs.Serve(c, FS{})
 	if err != nil {
@@ -58,79 +58,137 @@ func main() {
 type FS struct {
 }
 
+//var rootDirEntries = map[string]fs.Node{
+//	"README.txt": &File{
+//		name:    "README.txt",
+//		content: []byte("This is the root directory of our simple filesystem.\n"),
+//	},
+//	"hello.txt": &File{
+//		name:    "hello.txt",
+//		content: []byte("Hello, FUSE filesystem in Go!\n"),
+//	},
+//	"docs": &Dir{
+//		name: "docs",
+//		entries: map[string]fs.Node{
+//			"guide.txt": &File{
+//				name:    "guide.txt",
+//				content: []byte("This is a guide to using our simple filesystem.\n"),
+//			},
+//			"tutorial.txt": &File{
+//				name:    "tutorial.txt",
+//				content: []byte("Tutorial: How to navigate and read files.\n"),
+//			},
+//		},
+//	},
+//	"config": &Dir{
+//		name: "config",
+//		entries: map[string]fs.Node{
+//			"settings.txt": &File{
+//				name:    "settings.txt",
+//				content: []byte("default_mode=read-only\nversion=1.0\n"),
+//			},
+//		},
+//	},
+//}
+
 func (FS) Root() (fs.Node, error) {
-	return Dir{
-		path:  "",
-		inode: 4000,
-	}, nil
+
+	books, err := bookstack.GetBooks(api)
+	if err != nil {
+		return nil, err
+	}
+
+	dir := &Dir{
+		name:       "",
+		entries:    make(map[string]fs.Node),
+		entityType: "",
+		entityId:   0,
+	}
+
+	for _, book := range books {
+		name := fmt.Sprintf("%s #%d", book.Name, book.Id)
+		dir.entries[name] = &Dir{
+			name:       name,
+			entries:    make(map[string]fs.Node),
+			entityType: "book",
+			entityId:   book.Id,
+		}
+	}
+
+	return dir, nil
 }
 
-// Dir implements both Node and Handle for the root directory.
 type Dir struct {
-	path  string
-	inode uint64
+	name       string
+	entityType string
+	entityId   uint64
+	entries    map[string]fs.Node
 }
 
-func (d Dir) Attr(ctx context.Context, a *fuse.Attr) error {
-	a.Inode = d.inode
-	a.Mode = os.ModeDir | 0o555
+func (d *Dir) Attr(ctx context.Context, a *fuse.Attr) error {
+	a.Mode = os.ModeDir | 0555 // Read-only directory
 	return nil
 }
 
-func (Dir) Lookup(ctx context.Context, name string) (fs.Node, error) {
-	if name == "hello" || name == "beans" {
-		return File{name: name}, nil
+func (d *Dir) Lookup(ctx context.Context, name string) (fs.Node, error) {
+	node, ok := d.entries[name]
+	if !ok {
+		return nil, fuse.ENOENT
 	}
-	return nil, syscall.ENOENT
+	return node, nil
 }
 
-var dirDirs = []fuse.Dirent{
-	{Inode: 2000, Name: "hello", Type: fuse.DT_File},
-	{Inode: 3000, Name: "beans", Type: fuse.DT_File},
-}
+func (d *Dir) ReadDirAll(ctx context.Context) ([]fuse.Dirent, error) {
+	var dirents []fuse.Dirent
 
-func (d Dir) ReadDirAll(ctx context.Context) ([]fuse.Dirent, error) {
-	var results []fuse.Dirent
-
-	fmt.Println(d.path)
-	if d.path == "" {
-		books, err := bookstack.GetBooks(api)
-		if err != nil {
-			fmt.Println(err)
-			return nil, err
+	if d.entityType == "book" {
+		if _, ok := booksById[d.entityId]; !ok {
+			book, err := bookstack.GetBookDetails(api, d.entityId)
+			if err != nil {
+				return nil, err
+			}
+			booksById[d.entityId] = book
 		}
 
-		for _, book := range books {
-			results = append(results, fuse.Dirent{
-				Inode: book.Id,
-				Name:  book.Slug,
-				Type:  fuse.DT_Dir,
-			})
+		// Copy book children to entries
+		d.entries = make(map[string]fs.Node)
+		for _, child := range booksById[d.entityId].Contents {
+			if child.Type == "chapter" {
+				d.entries[child.Slug] = &Dir{
+					name:       child.Slug,
+					entityType: "chapter",
+					entityId:   child.Id,
+					entries:    make(map[string]fs.Node),
+				}
+			}
 		}
-
-		return results, nil
 	}
 
-	return dirDirs, nil
+	for name, node := range d.entries {
+		var direntType fuse.DirentType
+		switch node.(type) {
+		case *Dir:
+			direntType = fuse.DT_Dir
+		case *File:
+			direntType = fuse.DT_File
+		}
+		dirents = append(dirents, fuse.Dirent{Name: name, Type: direntType})
+	}
+
+	return dirents, nil
 }
 
-// File implements both Node and Handle for the hello file.
 type File struct {
-	name string
+	name    string
+	content []byte
 }
 
-const greeting = "hello, world\n"
-
-func (File) Attr(ctx context.Context, a *fuse.Attr) error {
-	a.Inode = 2000
-	a.Mode = 0o444
-	a.Size = uint64(len(greeting))
+func (f *File) Attr(ctx context.Context, a *fuse.Attr) error {
+	a.Mode = 0444 // Read-only file
+	a.Size = uint64(len(f.content))
 	return nil
 }
 
-func (f File) ReadAll(ctx context.Context) ([]byte, error) {
-	if f.name == "beans" {
-		return []byte("You're a bean toad"), nil
-	}
-	return []byte(greeting), nil
+func (f *File) ReadAll(ctx context.Context) ([]byte, error) {
+	return f.content, nil
 }

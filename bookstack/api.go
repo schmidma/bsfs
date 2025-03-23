@@ -34,6 +34,27 @@ func createGetRequest(api *Api, path string) (*http.Request, error) {
 	return req, nil
 }
 
+func Get[T any](api *Api, path string, result *T) error {
+	req, err := createGetRequest(api, path)
+	if err != nil {
+		return err
+	}
+
+	resp, err := api.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("recieved non-success status code %d", resp.StatusCode)
+	}
+
+	decoder := json.NewDecoder(resp.Body)
+	err = decoder.Decode(result)
+
+	return err
+}
+
 func GetList(api *Api, path string) (*ListResponse, error) {
 	req, err := createGetRequest(api, path)
 	if err != nil {
@@ -50,10 +71,7 @@ func GetList(api *Api, path string) (*ListResponse, error) {
 	}
 
 	var data = &ListResponse{}
-
-	decoder := json.NewDecoder(resp.Body)
-	err = decoder.Decode(data)
-
+	err = Get(api, path, data)
 	return data, err
 }
 
