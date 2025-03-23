@@ -5,6 +5,7 @@ import (
 	"bazil.org/fuse/fs"
 	_ "bazil.org/fuse/fs/fstestutil"
 	"bsfs/bookstack"
+	"bsfs/loader"
 	"context"
 	"flag"
 	"fmt"
@@ -18,8 +19,7 @@ func usage() {
 	flag.PrintDefaults()
 }
 
-var api *bookstack.Api
-var booksById map[uint64]*bookstack.Book
+var cachedLoader *loader.BookStackCachedLoader
 
 func main() {
 	flag.Usage = usage
@@ -41,12 +41,12 @@ func main() {
 	}
 	defer c.Close()
 
-	api = bookstack.NewApi(
+	api := bookstack.NewApi(
 		"https://bookstack.local/bookstack",
 		"lgExMLtBMmkJp9EA3iP7SZpCWfpl2mNF",
 		"z0ERxcTSzB1o4n8vlz4jF1cDFpD5sNAH",
 	)
-	booksById = make(map[uint64]*bookstack.Book)
+	cachedLoader = loader.NewBookStackLoader(api)
 
 	err = fs.Serve(c, FS{})
 	if err != nil {
@@ -58,42 +58,9 @@ func main() {
 type FS struct {
 }
 
-//var rootDirEntries = map[string]fs.Node{
-//	"README.txt": &File{
-//		name:    "README.txt",
-//		content: []byte("This is the root directory of our simple filesystem.\n"),
-//	},
-//	"hello.txt": &File{
-//		name:    "hello.txt",
-//		content: []byte("Hello, FUSE filesystem in Go!\n"),
-//	},
-//	"docs": &Dir{
-//		name: "docs",
-//		entries: map[string]fs.Node{
-//			"guide.txt": &File{
-//				name:    "guide.txt",
-//				content: []byte("This is a guide to using our simple filesystem.\n"),
-//			},
-//			"tutorial.txt": &File{
-//				name:    "tutorial.txt",
-//				content: []byte("Tutorial: How to navigate and read files.\n"),
-//			},
-//		},
-//	},
-//	"config": &Dir{
-//		name: "config",
-//		entries: map[string]fs.Node{
-//			"settings.txt": &File{
-//				name:    "settings.txt",
-//				content: []byte("default_mode=read-only\nversion=1.0\n"),
-//			},
-//		},
-//	},
-//}
-
 func (FS) Root() (fs.Node, error) {
 
-	books, err := bookstack.GetBooks(api)
+	books, err := cachedLoader.AllBooks()
 	if err != nil {
 		return nil, err
 	}
@@ -142,17 +109,14 @@ func (d *Dir) ReadDirAll(ctx context.Context) ([]fuse.Dirent, error) {
 	var dirents []fuse.Dirent
 
 	if d.entityType == "book" {
-		if _, ok := booksById[d.entityId]; !ok {
-			book, err := bookstack.GetBookDetails(api, d.entityId)
-			if err != nil {
-				return nil, err
-			}
-			booksById[d.entityId] = book
+		book, err := cachedLoader.Book(d.entityId)
+		if err != nil {
+			return nil, err
 		}
 
 		// Copy book children to entries
 		d.entries = make(map[string]fs.Node)
-		for _, child := range booksById[d.entityId].Contents {
+		for _, child := range book.Contents {
 			if child.Type == "chapter" {
 				d.entries[child.Slug] = &Dir{
 					name:       child.Slug,
@@ -160,6 +124,27 @@ func (d *Dir) ReadDirAll(ctx context.Context) ([]fuse.Dirent, error) {
 					entityId:   child.Id,
 					entries:    make(map[string]fs.Node),
 				}
+			} else if child.Type == "page" {
+				d.entries[child.Slug] = &File{
+					name:   child.Slug,
+					pageId: child.Id,
+				}
+			}
+		}
+	}
+
+	if d.entityType == "chapter" {
+		chapter, err := cachedLoader.Chapter(d.entityId)
+		if err != nil {
+			return nil, err
+		}
+
+		// Copy book children to entries
+		d.entries = make(map[string]fs.Node)
+		for _, child := range chapter.Pages {
+			d.entries[child.Slug] = &File{
+				name:   child.Slug,
+				pageId: child.Id,
 			}
 		}
 	}
@@ -179,16 +164,17 @@ func (d *Dir) ReadDirAll(ctx context.Context) ([]fuse.Dirent, error) {
 }
 
 type File struct {
-	name    string
-	content []byte
+	name   string
+	pageId uint64
 }
 
 func (f *File) Attr(ctx context.Context, a *fuse.Attr) error {
-	a.Mode = 0444 // Read-only file
-	a.Size = uint64(len(f.content))
+	a.Mode = 0444     // Read-only file
+	a.Size = 10000000 // Rough generic size since we can't know without fetching
+	// TODO - Check if size limits response
 	return nil
 }
 
 func (f *File) ReadAll(ctx context.Context) ([]byte, error) {
-	return f.content, nil
+	return cachedLoader.PageContent(f.pageId, "plaintext")
 }
