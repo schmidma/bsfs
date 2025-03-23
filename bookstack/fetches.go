@@ -5,7 +5,7 @@ import (
 	"io"
 )
 
-func GetBooks(api *Api) ([]Entity, error) {
+func GetBooks(api *Api) ([]*Entity, error) {
 	entities, err := GetListRecursive(api, "books")
 
 	for i := range entities {

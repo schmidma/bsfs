@@ -1,35 +1,34 @@
-package loader
+package bookstack
 
 import (
-	"bsfs/bookstack"
 	"errors"
 	"fmt"
 )
 
 type BookStackCachedLoader struct {
-	api          *bookstack.Api
-	bookCache    map[uint64]*bookstack.Book
-	chapterCache map[uint64]*bookstack.Entity
+	api          *Api
+	bookCache    map[uint64]*Book
+	chapterCache map[uint64]*Entity
 }
 
-func NewBookStackLoader(api *bookstack.Api) *BookStackCachedLoader {
+func NewBookStackLoader(api *Api) *BookStackCachedLoader {
 	return &BookStackCachedLoader{
 		api:          api,
-		bookCache:    make(map[uint64]*bookstack.Book),
-		chapterCache: make(map[uint64]*bookstack.Entity),
+		bookCache:    make(map[uint64]*Book),
+		chapterCache: make(map[uint64]*Entity),
 	}
 }
 
-func (l *BookStackCachedLoader) AllBooks() ([]bookstack.Entity, error) {
-	return bookstack.GetBooks(l.api)
+func (l *BookStackCachedLoader) AllBooks() ([]*Entity, error) {
+	return GetBooks(l.api)
 }
 
-func (l *BookStackCachedLoader) Book(id uint64) (*bookstack.Book, error) {
+func (l *BookStackCachedLoader) Book(id uint64) (*Book, error) {
 	if book, ok := l.bookCache[id]; ok {
 		return book, nil
 	}
 
-	book, err := bookstack.GetBookDetails(l.api, id)
+	book, err := GetBookDetails(l.api, id)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +43,7 @@ func (l *BookStackCachedLoader) Book(id uint64) (*bookstack.Book, error) {
 	return book, nil
 }
 
-func (l *BookStackCachedLoader) Chapter(id uint64) (*bookstack.Entity, error) {
+func (l *BookStackCachedLoader) Chapter(id uint64) (*Entity, error) {
 	if chapter, ok := l.chapterCache[id]; ok {
 		return chapter, nil
 	}
@@ -56,5 +55,5 @@ func (l *BookStackCachedLoader) Chapter(id uint64) (*bookstack.Entity, error) {
 }
 
 func (l *BookStackCachedLoader) PageContent(id uint64, exportType string) ([]byte, error) {
-	return bookstack.GetPageExport(l.api, id, exportType)
+	return GetPageExport(l.api, id, exportType)
 }

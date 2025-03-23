@@ -3,8 +3,8 @@ package bookstack
 import "time"
 
 type ListResponse struct {
-	Data  []Entity `json:"data"`
-	Total int      `json:"total"`
+	Data  []*Entity `json:"data"`
+	Total int       `json:"total"`
 }
 
 type Book struct {

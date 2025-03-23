@@ -85,14 +85,14 @@ func GetList(api *Api, path string) (*ListResponse, error) {
 	return data, err
 }
 
-func GetListRecursive(api *Api, path string) ([]Entity, error) {
+func GetListRecursive(api *Api, path string) ([]*Entity, error) {
 	if strings.Contains(path, "?") {
 		path += "&count=500"
 	} else {
 		path += "?count=500"
 	}
 
-	var models []Entity
+	var models []*Entity
 	atEnd := false
 
 	for !atEnd {
