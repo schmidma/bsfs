@@ -1,4 +1,4 @@
-package main
+package options
 
 import (
 	"flag"
@@ -21,7 +21,7 @@ func usage() {
 	flag.PrintDefaults()
 }
 
-func readOptions() Options {
+func ReadOptions() Options {
 	formatPtr := flag.String("format", "txt", "page file format [txt/html/pdf/md]")
 	bsApiBaseUrlPtr := flag.String("base-url", os.Getenv("BS_URL"), "BookStack base url")
 	bsApiTokenId := flag.String("api-token-id", os.Getenv("BS_TOKEN_ID"), "BookStack api token id")
@@ -46,7 +46,7 @@ func readOptions() Options {
 	}
 }
 
-func validateOptions(options Options) error {
+func ValidateOptions(options Options) error {
 	var errors []string
 
 	if options.ApiBaseUrl == "" {

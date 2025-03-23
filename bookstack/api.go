@@ -3,7 +3,6 @@ package bookstack
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 )
@@ -35,7 +34,7 @@ func createGetRequest(api *Api, path string) (*http.Request, error) {
 	return req, nil
 }
 
-func Get(api *Api, path string) (io.Reader, error) {
+func Get(api *Api, path string) (*http.Response, error) {
 	req, err := createGetRequest(api, path)
 	if err != nil {
 		return nil, err
@@ -50,16 +49,16 @@ func Get(api *Api, path string) (io.Reader, error) {
 		return nil, fmt.Errorf("recieved non-success status code %d", resp.StatusCode)
 	}
 
-	return resp.Body, nil
+	return resp, nil
 }
 
 func GetJson[T any](api *Api, path string, result *T) error {
-	reader, err := Get(api, path)
+	resp, err := Get(api, path)
 	if err != nil {
 		return err
 	}
 
-	decoder := json.NewDecoder(reader)
+	decoder := json.NewDecoder(resp.Body)
 	err = decoder.Decode(result)
 
 	return err

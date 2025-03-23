@@ -26,8 +26,9 @@ func chapterToDirectory(entity *bookstack.Entity, f *FS) *Dir {
 
 func pageToFile(entity *bookstack.Entity, f *FS) *File {
 	return &File{
-		name:   entity.Slug,
+		name:   entity.Slug + "." + f.options.Format,
 		pageId: entity.Id,
 		fs:     f,
+		size:   5000000,
 	}
 }

@@ -6,6 +6,7 @@ import (
 	_ "bazil.org/fuse/fs/fstestutil"
 	"bsfs/bookstack"
 	"bsfs/filesystem"
+	"bsfs/options"
 	"fmt"
 	"log"
 	"os"
@@ -17,15 +18,15 @@ var cachedLoader *bookstack.CachedLoader
 
 func main() {
 
-	options := readOptions()
-	errors := validateOptions(options)
+	opts := options.ReadOptions()
+	errors := options.ValidateOptions(opts)
 	if errors != nil {
 		println(errors.Error())
 		os.Exit(1)
 	}
 
 	c, err := fuse.Mount(
-		options.MountPoint,
+		opts.MountPoint,
 		fuse.FSName("bookstack"),
 		fuse.Subtype("bookstack"),
 	)
@@ -35,9 +36,9 @@ func main() {
 	defer c.Close()
 
 	api := bookstack.NewApi(
-		options.ApiBaseUrl,
-		options.ApiTokenId,
-		options.ApiTokenSecret,
+		opts.ApiBaseUrl,
+		opts.ApiTokenId,
+		opts.ApiTokenSecret,
 	)
 	cachedLoader = bookstack.NewBookStackLoader(api)
 
@@ -46,14 +47,14 @@ func main() {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
 		<-sig
-		fuse.Unmount(options.MountPoint)
+		fuse.Unmount(opts.MountPoint)
 		os.Exit(1)
 	}()
 
 	// Serve the filesystem
-	fmt.Printf("Mounted read-only filesystem at %s\n", options.MountPoint)
+	fmt.Printf("Mounted read-only filesystem at %s\n", opts.MountPoint)
 	fmt.Println("Press Ctrl+C to unmount")
-	if err := fs.Serve(c, filesystem.NewFilesystem(cachedLoader)); err != nil {
+	if err := fs.Serve(c, filesystem.NewFilesystem(cachedLoader, opts)); err != nil {
 		log.Fatal(err)
 	}
 }

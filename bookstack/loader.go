@@ -54,6 +54,6 @@ func (l *CachedLoader) Chapter(id uint64) (*Entity, error) {
 	return nil, errors.New(fmt.Sprintf("chapter %d not found", id))
 }
 
-func (l *CachedLoader) PageContent(id uint64, exportType string) ([]byte, error) {
-	return GetPageExport(l.api, id, exportType)
+func (l *CachedLoader) PageContent(id uint64, exportFormat string) ([]byte, error) {
+	return GetPageExport(l.api, id, exportFormat)
 }

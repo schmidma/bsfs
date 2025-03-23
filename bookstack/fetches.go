@@ -22,12 +22,23 @@ func GetBookDetails(api *Api, bookId uint64) (*Book, error) {
 	return book, err
 }
 
+func exportFormatToEndpoint(format string) string {
+	if format == "txt" {
+		return "plaintext"
+	} else if format == "md" {
+		return "markdown"
+	}
+
+	return format
+}
+
 func GetPageExport(api *Api, pageId uint64, exportType string) ([]byte, error) {
-	path := fmt.Sprintf("pages/%d/export/%s", pageId, exportType)
-	reader, err := Get(api, path)
+	typeEndpoint := exportFormatToEndpoint(exportType)
+	path := fmt.Sprintf("pages/%d/export/%s", pageId, typeEndpoint)
+	resp, err := Get(api, path)
 	if err != nil {
 		return nil, err
 	}
 
-	return io.ReadAll(reader)
+	return io.ReadAll(resp.Body)
 }

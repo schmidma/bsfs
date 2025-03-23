@@ -4,12 +4,14 @@ import (
 	"bazil.org/fuse"
 	"bazil.org/fuse/fs"
 	"bsfs/bookstack"
+	"bsfs/options"
 	"context"
 	"os"
 )
 
 type FS struct {
-	loader *bookstack.CachedLoader
+	loader  *bookstack.CachedLoader
+	options options.Options
 }
 
 type Dir struct {
@@ -24,11 +26,13 @@ type File struct {
 	name   string
 	pageId uint64
 	fs     *FS
+	size   uint64
 }
 
-func NewFilesystem(loader *bookstack.CachedLoader) *FS {
+func NewFilesystem(loader *bookstack.CachedLoader, options options.Options) *FS {
 	return &FS{
-		loader: loader,
+		loader:  loader,
+		options: options,
 	}
 }
 
@@ -101,12 +105,14 @@ func (d *Dir) ReadDirAll(ctx context.Context) ([]fuse.Dirent, error) {
 }
 
 func (f *File) Attr(ctx context.Context, a *fuse.Attr) error {
-	a.Mode = 0444     // Read-only file
-	a.Size = 10000000 // Rough generic size since we can't know without fetching
+	a.Mode = 0444   // Read-only file
+	a.Size = f.size // Rough generic size since we can't know without fetching
 	// TODO - Check if size limits response
 	return nil
 }
 
 func (f *File) ReadAll(ctx context.Context) ([]byte, error) {
-	return f.fs.loader.PageContent(f.pageId, "plaintext")
+	content, err := f.fs.loader.PageContent(f.pageId, f.fs.options.Format)
+	f.size = uint64(len(content))
+	return content, err
 }
