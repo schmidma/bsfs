@@ -5,25 +5,25 @@ import (
 	"fmt"
 )
 
-type BookStackCachedLoader struct {
+type CachedLoader struct {
 	api          *Api
 	bookCache    map[uint64]*Book
 	chapterCache map[uint64]*Entity
 }
 
-func NewBookStackLoader(api *Api) *BookStackCachedLoader {
-	return &BookStackCachedLoader{
+func NewBookStackLoader(api *Api) *CachedLoader {
+	return &CachedLoader{
 		api:          api,
 		bookCache:    make(map[uint64]*Book),
 		chapterCache: make(map[uint64]*Entity),
 	}
 }
 
-func (l *BookStackCachedLoader) AllBooks() ([]*Entity, error) {
+func (l *CachedLoader) AllBooks() ([]*Entity, error) {
 	return GetBooks(l.api)
 }
 
-func (l *BookStackCachedLoader) Book(id uint64) (*Book, error) {
+func (l *CachedLoader) Book(id uint64) (*Book, error) {
 	if book, ok := l.bookCache[id]; ok {
 		return book, nil
 	}
@@ -43,7 +43,7 @@ func (l *BookStackCachedLoader) Book(id uint64) (*Book, error) {
 	return book, nil
 }
 
-func (l *BookStackCachedLoader) Chapter(id uint64) (*Entity, error) {
+func (l *CachedLoader) Chapter(id uint64) (*Entity, error) {
 	if chapter, ok := l.chapterCache[id]; ok {
 		return chapter, nil
 	}
@@ -54,6 +54,6 @@ func (l *BookStackCachedLoader) Chapter(id uint64) (*Entity, error) {
 	return nil, errors.New(fmt.Sprintf("chapter %d not found", id))
 }
 
-func (l *BookStackCachedLoader) PageContent(id uint64, exportType string) ([]byte, error) {
+func (l *CachedLoader) PageContent(id uint64, exportType string) ([]byte, error) {
 	return GetPageExport(l.api, id, exportType)
 }

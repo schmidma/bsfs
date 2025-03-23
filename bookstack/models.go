@@ -25,5 +25,3 @@ type Entity struct {
 	Type      string    `json:"type,omitempty"`
 	Pages     []*Entity `json:"pages,omitempty"`
 }
-
-type BookChild interface{}

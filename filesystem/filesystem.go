@@ -9,7 +9,7 @@ import (
 )
 
 type FS struct {
-	loader *bookstack.BookStackCachedLoader
+	loader *bookstack.CachedLoader
 }
 
 type Dir struct {
@@ -26,7 +26,7 @@ type File struct {
 	fs     *FS
 }
 
-func NewFilesystem(loader *bookstack.BookStackCachedLoader) *FS {
+func NewFilesystem(loader *bookstack.CachedLoader) *FS {
 	return &FS{
 		loader: loader,
 	}
