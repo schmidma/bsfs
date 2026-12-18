@@ -33,8 +33,6 @@ even when editing is supported.
 
 Agreed work, in order. Plan only the first item in detail.
 
-- **GitHub cleanup.** Remove `.forgejo/funding.yml` and rename `readme.md`
-  to `README.md`. Preserve the original attribution, license and release links.
 - **Go module and imports.** Replace `module bsfs` and local import paths
   with `github.com/schmidma/bsfs`. Group standard library, third-party and
   local imports consistently. Run `go mod tidy` to refresh `go.sum`.
