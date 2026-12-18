@@ -1,12 +1,14 @@
 package filesystem
 
 import (
-	"bazil.org/fuse"
-	"bazil.org/fuse/fs"
-	"bsfs/bookstack"
-	"bsfs/options"
 	"context"
 	"os"
+
+	"bazil.org/fuse"
+	"bazil.org/fuse/fs"
+
+	"github.com/schmidma/bsfs/bookstack"
+	"github.com/schmidma/bsfs/options"
 )
 
 type FS struct {

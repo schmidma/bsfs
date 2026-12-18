@@ -1,17 +1,19 @@
 package main
 
 import (
-	"bazil.org/fuse"
-	"bazil.org/fuse/fs"
-	_ "bazil.org/fuse/fs/fstestutil"
-	"bsfs/bookstack"
-	"bsfs/filesystem"
-	"bsfs/options"
 	"fmt"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
+
+	"bazil.org/fuse"
+	"bazil.org/fuse/fs"
+	_ "bazil.org/fuse/fs/fstestutil"
+
+	"github.com/schmidma/bsfs/bookstack"
+	"github.com/schmidma/bsfs/filesystem"
+	"github.com/schmidma/bsfs/options"
 )
 
 var cachedLoader *bookstack.CachedLoader

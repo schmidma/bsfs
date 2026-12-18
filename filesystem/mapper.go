@@ -1,8 +1,6 @@
 package filesystem
 
-import (
-	"bsfs/bookstack"
-)
+import "github.com/schmidma/bsfs/bookstack"
 
 func bookToDirectory(entity *bookstack.Entity, f *FS) *Dir {
 	return &Dir{

@@ -1,4 +1,4 @@
-module bsfs
+module github.com/schmidma/bsfs
 
 go 1.23.0
 

@@ -33,9 +33,6 @@ even when editing is supported.
 
 Agreed work, in order. Plan only the first item in detail.
 
-- **Go module and imports.** Replace `module bsfs` and local import paths
-  with `github.com/schmidma/bsfs`. Group standard library, third-party and
-  local imports consistently. Run `go mod tidy` to refresh `go.sum`.
 - **Toolchain and dependencies.** Review the supported Go versions, the
   toolchain directive and dependency updates. Keep local and CI checks
   consistent and decide how to automate update proposals.
