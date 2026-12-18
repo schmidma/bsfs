@@ -1,14 +1,17 @@
 package bookstack
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 type Client struct {
-	baseURL     string
+	apiURL      string
 	tokenID     string
 	tokenSecret string
 	httpClient  *http.Client
@@ -16,89 +19,61 @@ type Client struct {
 
 func NewClient(baseURL, tokenID, tokenSecret string) *Client {
 	return &Client{
-		baseURL:     baseURL,
+		apiURL:      strings.TrimRight(baseURL, "/") + "/api/",
 		tokenID:     tokenID,
 		tokenSecret: tokenSecret,
-		httpClient:  &http.Client{},
+		httpClient:  &http.Client{Timeout: 30 * time.Second},
 	}
 }
 
-func newGetRequest(client *Client, path string) (*http.Request, error) {
-	requestURL := strings.TrimRight(client.baseURL, "/") + "/api/" + strings.TrimLeft(path, "/")
-	req, err := http.NewRequest(http.MethodGet, requestURL, nil)
-	if err != nil {
-		return nil, err
-	}
+// HTTPError identifies a failed API request without exposing the response body.
+type HTTPError struct {
+	Path       string
+	StatusCode int
+}
 
+func (err *HTTPError) Error() string {
+	return fmt.Sprintf("BookStack GET %s: HTTP %d %s", err.Path, err.StatusCode, http.StatusText(err.StatusCode))
+}
+
+func (client *Client) get(ctx context.Context, path string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, client.apiURL+path, nil)
+	if err != nil {
+		return nil, fmt.Errorf("create BookStack request: %w", err)
+	}
 	req.Header.Set("Authorization", fmt.Sprintf("Token %s:%s", client.tokenID, client.tokenSecret))
-	return req, nil
-}
-
-func Get(client *Client, path string) (*http.Response, error) {
-	req, err := newGetRequest(client, path)
-	if err != nil {
-		return nil, err
-	}
 
 	resp, err := client.httpClient.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, requestError(ctx, path, err)
 	}
-
+	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("recieved non-success status code %d", resp.StatusCode)
+		return nil, &HTTPError{Path: path, StatusCode: resp.StatusCode}
 	}
 
-	return resp, nil
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, requestError(ctx, path, err)
+	}
+	return data, nil
 }
 
-func GetJSON[T any](client *Client, path string, result *T) error {
-	resp, err := Get(client, path)
+func requestError(ctx context.Context, path string, err error) error {
+	// bazil.org/fuse checks for context.Canceled by equality on interrupt.
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return fmt.Errorf("BookStack GET %s: %w", path, err)
+}
+
+func (client *Client) getJSON(ctx context.Context, path string, result any) error {
+	data, err := client.get(ctx, path)
 	if err != nil {
 		return err
 	}
-
-	return json.NewDecoder(resp.Body).Decode(result)
-}
-
-func GetList(client *Client, path string) (*ListResponse, error) {
-	req, err := newGetRequest(client, path)
-	if err != nil {
-		return nil, err
+	if err := json.Unmarshal(data, result); err != nil {
+		return fmt.Errorf("decode BookStack %s: %w", path, err)
 	}
-
-	resp, err := client.httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("recieved non-success status code %d", resp.StatusCode)
-	}
-
-	list := &ListResponse{}
-	err = GetJSON(client, path, list)
-	return list, err
-}
-
-func GetAllEntities(client *Client, path string) ([]*Entity, error) {
-	if strings.Contains(path, "?") {
-		path += "&count=500"
-	} else {
-		path += "?count=500"
-	}
-
-	var entities []*Entity
-	atEnd := false
-
-	for !atEnd {
-		batch, err := GetList(client, path)
-		if err != nil {
-			return nil, err
-		}
-		entities = append(entities, batch.Data...)
-		atEnd = batch.Total < 500
-	}
-
-	return entities, nil
+	return nil
 }

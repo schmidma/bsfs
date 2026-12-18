@@ -33,10 +33,28 @@ even when editing is supported.
 
 Agreed work, in order. Plan only the first item in detail.
 
-- **Investigate large-scale reads.** Trace a cold search, a repeat search
-  and a search after remounting. Check what the BookStack API and our FUSE
-  library support before choosing how to retrieve source, detect changes
-  and cache content across mounts.
+- **Concurrent access.** Keep directory entries, caches and file sizes
+  consistent under parallel searches. Publish complete directories, allow
+  retries after failures and avoid blocking unrelated reads on network I/O.
+  Exercise concurrent lookups, listings and page reads with the race detector.
+- **Filesystem tests.** Cover directory traversal through page export,
+  missing entries and BookStack failures without requiring a live instance.
+- **File sizes and reads.** Report the length of the bytes being served
+  without fetching every page during directory listings. Searches must find
+  text beyond the old end of a page after it grows. Keep already-open files
+  consistent across changes.
+- **Page source alongside exports.** Use the page listing's `editor` field
+  to suggest `.md` or `.html` without fetching bodies. Read `markdown` or
+  `raw_html` from page details, preserving unexpanded includes. Handle
+  missing or inconsistent editor metadata.
+- **Metadata and freshness.** Separate the visible hierarchy from page
+  contents. Use stable IDs and revision information, but reconcile complete
+  listings too: moves, deletions and permission changes can escape timestamp
+  filters. Define when remote changes become visible.
+- **Reuse across mounts.** Decide whether to offer explicit local storage
+  of page content so repeated searches need not download every page again.
+  BookStack sends `Cache-Control: no-store`. Define consent, isolation,
+  retention and what happens when access is revoked or cannot be verified.
 
 ## Backlog
 
@@ -51,8 +69,6 @@ Work we want to do but haven't scheduled.
 
 ### Code structure
 
-- **BookStack client.** Give the client responsibility for API requests.
-  Make it clear which operations contact BookStack and which use cached data.
 - **Books, chapters and pages.** Make the relationships hidden by the generic
   `Entity` type explicit. Clarify why loading a chapter depends on having
   already loaded its book.
@@ -90,35 +106,14 @@ the design against the requirements below rather than merging it as-is.
 
 ### Reliability
 
-- **Concurrent access.** Keep directory entries, caches and file sizes
-  consistent when FUSE handles multiple requests at once.
-- **Book listing.** Fetch each batch once and advance through the results.
-  With 500 or more books, mounting can currently loop over the first batch.
-- **HTTP requests.** Close response bodies on every path. Bound how long a
-  stalled server can block filesystem operations and honor cancellation.
 - **Unmounting and recovery.** Reproduce and fix cases where Ctrl+C leaves
   the filesystem mounted. Can a failed unmount be retried and a disconnected
   mount recovered after a worker crash?
-- **Filesystem tests.** Cover the path from directory lookup to page export,
-  including missing entries and BookStack failures, without a live instance.
-
-### Reading and refreshing content
-
-- **Page source alongside exports.** Expose original Markdown as `.md` and
-  HTML as `.html` in the same tree. Check whether `GET /api/pages/{id}`
-  provides `markdown` or `raw_html` with unexpanded includes, and whether
-  we can choose filenames without fetching every page during a listing.
-- **Whole-tree searches.** Measure elapsed time and API requests for real
-  search tools on large trees. Limit concurrent requests and handle HTTP
-  429 responses without blocking unrelated reads. Make failed reads visible
-  so a partial search cannot be mistaken for a complete one.
-- **File sizes.** Replace the 5,000,000-byte placeholder. Programs should see
-  the correct size before the first read without making listings expensive.
+- **Whole-tree searches.** Measure requests and elapsed time for cold,
+  repeat and post-remount searches. Pace requests against BookStack's
+  per-user limit and handle HTTP 429 without silently skipping files.
 - **Partial reads.** Investigate how to avoid downloading and buffering a
   whole export when a program only needs a small part of it.
-- **Cache freshness.** Make BookStack changes visible without remounting.
-  Decide when to refresh listings, how to keep open files consistent and
-  how to handle revoked access if content is cached locally.
 
 ## Ideas
 

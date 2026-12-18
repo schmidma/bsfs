@@ -1,6 +1,9 @@
 package bookstack
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 type CachedLoader struct {
 	client       *Client
@@ -16,16 +19,16 @@ func NewCachedLoader(client *Client) *CachedLoader {
 	}
 }
 
-func (loader *CachedLoader) AllBooks() ([]*Entity, error) {
-	return GetBooks(loader.client)
+func (loader *CachedLoader) AllBooks(ctx context.Context) ([]*Entity, error) {
+	return loader.client.AllBooks(ctx)
 }
 
-func (loader *CachedLoader) Book(id uint64) (*Book, error) {
+func (loader *CachedLoader) Book(ctx context.Context, id uint64) (*Book, error) {
 	if book, ok := loader.bookCache[id]; ok {
 		return book, nil
 	}
 
-	book, err := GetBookDetails(loader.client, id)
+	book, err := loader.client.Book(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -48,6 +51,6 @@ func (loader *CachedLoader) Chapter(id uint64) (*Entity, error) {
 	return nil, fmt.Errorf("chapter %d not found", id)
 }
 
-func (loader *CachedLoader) PageExport(id uint64, format string) ([]byte, error) {
-	return GetPageExport(loader.client, id, format)
+func (loader *CachedLoader) PageExport(ctx context.Context, id uint64, format string) ([]byte, error) {
+	return loader.client.PageExport(ctx, id, format)
 }

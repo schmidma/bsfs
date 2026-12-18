@@ -1,11 +1,15 @@
 package filesystem
 
-import fusefs "bazil.org/fuse/fs"
+import (
+	"context"
 
-func loadDirectoryContents(dir *Directory) error {
+	fusefs "bazil.org/fuse/fs"
+)
+
+func loadDirectoryContents(ctx context.Context, dir *Directory) error {
 	switch dir.entityType {
 	case "book":
-		book, err := dir.fs.loader.Book(dir.entityID)
+		book, err := dir.fs.loader.Book(ctx, dir.entityID)
 		if err != nil {
 			return err
 		}

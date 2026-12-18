@@ -39,7 +39,8 @@ func New(loader *bookstack.CachedLoader, opts options.Options) *BookStackFS {
 }
 
 func (fs *BookStackFS) Root() (fusefs.Node, error) {
-	books, err := fs.loader.AllBooks()
+	// FUSE calls Root at startup, before there is a request context.
+	books, err := fs.loader.AllBooks(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +64,7 @@ func (dir *Directory) Attr(ctx context.Context, attr *fuse.Attr) error {
 
 func (dir *Directory) Lookup(ctx context.Context, name string) (fusefs.Node, error) {
 	if dir.entries == nil {
-		if err := loadDirectoryContents(dir); err != nil {
+		if err := loadDirectoryContents(ctx, dir); err != nil {
 			return nil, err
 		}
 	}
@@ -77,7 +78,7 @@ func (dir *Directory) Lookup(ctx context.Context, name string) (fusefs.Node, err
 
 func (dir *Directory) ReadDirAll(ctx context.Context) ([]fuse.Dirent, error) {
 	if dir.entries == nil {
-		if err := loadDirectoryContents(dir); err != nil {
+		if err := loadDirectoryContents(ctx, dir); err != nil {
 			return nil, err
 		}
 	}
@@ -105,7 +106,10 @@ func (page *PageFile) Attr(ctx context.Context, attr *fuse.Attr) error {
 }
 
 func (page *PageFile) ReadAll(ctx context.Context) ([]byte, error) {
-	content, err := page.fs.loader.PageExport(page.pageID, page.fs.options.Format)
+	content, err := page.fs.loader.PageExport(ctx, page.pageID, page.fs.options.Format)
+	if err != nil {
+		return nil, err
+	}
 	page.size = uint64(len(content))
-	return content, err
+	return content, nil
 }
