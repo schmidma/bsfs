@@ -1,9 +1,7 @@
 module github.com/schmidma/bsfs
 
-go 1.23.0
-
-toolchain go1.23.7
+go 1.26.0
 
 require bazil.org/fuse v0.0.0-20230120002735-62a210ff1fd5
 
-require golang.org/x/sys v0.31.0 // indirect
+require golang.org/x/sys v0.51.0 // indirect
