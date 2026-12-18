@@ -33,8 +33,6 @@ even when editing is supported.
 
 Agreed work, in order. Plan only the first item in detail.
 
-- **Startup cleanup.** Remove the unused `bazil.org/fuse/fs/fstestutil`
-  import from the executable and keep `cachedLoader` local to `main`.
 - **Naming and readability.** Make it easy to follow a FUSE request from
   the filesystem to the BookStack client. Distinguish our types from the
   FUSE library's, replace ambiguous abbreviations and avoid shadowing.

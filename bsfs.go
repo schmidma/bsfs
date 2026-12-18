@@ -9,17 +9,13 @@ import (
 
 	"bazil.org/fuse"
 	"bazil.org/fuse/fs"
-	_ "bazil.org/fuse/fs/fstestutil"
 
 	"github.com/schmidma/bsfs/bookstack"
 	"github.com/schmidma/bsfs/filesystem"
 	"github.com/schmidma/bsfs/options"
 )
 
-var cachedLoader *bookstack.CachedLoader
-
 func main() {
-
 	opts := options.ReadOptions()
 	errors := options.ValidateOptions(opts)
 	if errors != nil {
@@ -42,7 +38,7 @@ func main() {
 		opts.ApiTokenId,
 		opts.ApiTokenSecret,
 	)
-	cachedLoader = bookstack.NewBookStackLoader(api)
+	cachedLoader := bookstack.NewBookStackLoader(api)
 
 	// Handle SIGINT and SIGTERM
 	sig := make(chan os.Signal, 1)
