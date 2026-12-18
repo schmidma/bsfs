@@ -2,31 +2,29 @@ package filesystem
 
 import "github.com/schmidma/bsfs/bookstack"
 
-func bookToDirectory(entity *bookstack.Entity, f *FS) *Dir {
-	return &Dir{
-		name:       entity.Slug,
-		entries:    nil,
+func bookToDirectory(book *bookstack.Entity, fs *BookStackFS) *Directory {
+	return &Directory{
+		name:       book.Slug,
 		entityType: "book",
-		entityId:   entity.Id,
-		fs:         f,
+		entityID:   book.ID,
+		fs:         fs,
 	}
 }
 
-func chapterToDirectory(entity *bookstack.Entity, f *FS) *Dir {
-	return &Dir{
-		name:       entity.Slug,
+func chapterToDirectory(chapter *bookstack.Entity, fs *BookStackFS) *Directory {
+	return &Directory{
+		name:       chapter.Slug,
 		entityType: "chapter",
-		entityId:   entity.Id,
-		entries:    nil,
-		fs:         f,
+		entityID:   chapter.ID,
+		fs:         fs,
 	}
 }
 
-func pageToFile(entity *bookstack.Entity, f *FS) *File {
-	return &File{
-		name:   entity.Slug + "." + f.options.Format,
-		pageId: entity.Id,
-		fs:     f,
-		size:   5000000,
+func pageToFile(page *bookstack.Entity, fs *BookStackFS) *PageFile {
+	return &PageFile{
+		name:   page.Slug + "." + fs.options.Format,
+		pageID: page.ID,
+		fs:     fs,
+		size:   5_000_000, // Placeholder until the first read.
 	}
 }

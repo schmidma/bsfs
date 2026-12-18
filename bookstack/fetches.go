@@ -5,24 +5,22 @@ import (
 	"io"
 )
 
-func GetBooks(api *Api) ([]*Entity, error) {
-	entities, err := GetListRecursive(api, "books")
-
-	for i := range entities {
-		entities[i].Type = "book"
+func GetBooks(client *Client) ([]*Entity, error) {
+	books, err := GetAllEntities(client, "books")
+	for _, book := range books {
+		book.Type = "book"
 	}
-
-	return entities, err
+	return books, err
 }
 
-func GetBookDetails(api *Api, bookId uint64) (*Book, error) {
-	path := fmt.Sprintf("books/%d", bookId)
+func GetBookDetails(client *Client, bookID uint64) (*Book, error) {
+	path := fmt.Sprintf("books/%d", bookID)
 	book := &Book{}
-	err := GetJson(api, path, book)
+	err := GetJSON(client, path, book)
 	return book, err
 }
 
-func exportFormatToEndpoint(format string) string {
+func exportEndpoint(format string) string {
 	if format == "txt" {
 		return "plaintext"
 	} else if format == "md" {
@@ -32,10 +30,9 @@ func exportFormatToEndpoint(format string) string {
 	return format
 }
 
-func GetPageExport(api *Api, pageId uint64, exportType string) ([]byte, error) {
-	typeEndpoint := exportFormatToEndpoint(exportType)
-	path := fmt.Sprintf("pages/%d/export/%s", pageId, typeEndpoint)
-	resp, err := Get(api, path)
+func GetPageExport(client *Client, pageID uint64, format string) ([]byte, error) {
+	path := fmt.Sprintf("pages/%d/export/%s", pageID, exportEndpoint(format))
+	resp, err := Get(client, path)
 	if err != nil {
 		return nil, err
 	}

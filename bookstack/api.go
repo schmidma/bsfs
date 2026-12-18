@@ -7,40 +7,40 @@ import (
 	"strings"
 )
 
-type Api struct {
-	baseUrl     string
-	tokenId     string
+type Client struct {
+	baseURL     string
+	tokenID     string
 	tokenSecret string
 	httpClient  *http.Client
 }
 
-func NewApi(baseUrl string, tokenId string, tokenSecret string) *Api {
-	return &Api{
-		baseUrl:     baseUrl,
-		tokenId:     tokenId,
+func NewClient(baseURL, tokenID, tokenSecret string) *Client {
+	return &Client{
+		baseURL:     baseURL,
+		tokenID:     tokenID,
 		tokenSecret: tokenSecret,
 		httpClient:  &http.Client{},
 	}
 }
 
-func createGetRequest(api *Api, path string) (*http.Request, error) {
-	fullPath := strings.TrimRight(api.baseUrl, "/") + "/api/" + strings.TrimLeft(path, "/")
-	req, err := http.NewRequest("GET", fullPath, nil)
+func newGetRequest(client *Client, path string) (*http.Request, error) {
+	requestURL := strings.TrimRight(client.baseURL, "/") + "/api/" + strings.TrimLeft(path, "/")
+	req, err := http.NewRequest(http.MethodGet, requestURL, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	req.Header.Set("Authorization", fmt.Sprintf("Token %s:%s", api.tokenId, api.tokenSecret))
+	req.Header.Set("Authorization", fmt.Sprintf("Token %s:%s", client.tokenID, client.tokenSecret))
 	return req, nil
 }
 
-func Get(api *Api, path string) (*http.Response, error) {
-	req, err := createGetRequest(api, path)
+func Get(client *Client, path string) (*http.Response, error) {
+	req, err := newGetRequest(client, path)
 	if err != nil {
 		return nil, err
 	}
 
-	resp, err := api.httpClient.Do(req)
+	resp, err := client.httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -52,25 +52,22 @@ func Get(api *Api, path string) (*http.Response, error) {
 	return resp, nil
 }
 
-func GetJson[T any](api *Api, path string, result *T) error {
-	resp, err := Get(api, path)
+func GetJSON[T any](client *Client, path string, result *T) error {
+	resp, err := Get(client, path)
 	if err != nil {
 		return err
 	}
 
-	decoder := json.NewDecoder(resp.Body)
-	err = decoder.Decode(result)
-
-	return err
+	return json.NewDecoder(resp.Body).Decode(result)
 }
 
-func GetList(api *Api, path string) (*ListResponse, error) {
-	req, err := createGetRequest(api, path)
+func GetList(client *Client, path string) (*ListResponse, error) {
+	req, err := newGetRequest(client, path)
 	if err != nil {
 		return nil, err
 	}
 
-	resp, err := api.httpClient.Do(req)
+	resp, err := client.httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -79,29 +76,29 @@ func GetList(api *Api, path string) (*ListResponse, error) {
 		return nil, fmt.Errorf("recieved non-success status code %d", resp.StatusCode)
 	}
 
-	var data = &ListResponse{}
-	err = GetJson(api, path, data)
-	return data, err
+	list := &ListResponse{}
+	err = GetJSON(client, path, list)
+	return list, err
 }
 
-func GetListRecursive(api *Api, path string) ([]*Entity, error) {
+func GetAllEntities(client *Client, path string) ([]*Entity, error) {
 	if strings.Contains(path, "?") {
 		path += "&count=500"
 	} else {
 		path += "?count=500"
 	}
 
-	var models []*Entity
+	var entities []*Entity
 	atEnd := false
 
 	for !atEnd {
-		resp, err := GetList(api, path)
+		batch, err := GetList(client, path)
 		if err != nil {
 			return nil, err
 		}
-		models = append(models, resp.Data...)
-		atEnd = resp.Total < 500
+		entities = append(entities, batch.Data...)
+		atEnd = batch.Total < 500
 	}
 
-	return models, nil
+	return entities, nil
 }

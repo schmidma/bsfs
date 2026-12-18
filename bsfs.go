@@ -8,7 +8,7 @@ import (
 	"syscall"
 
 	"bazil.org/fuse"
-	"bazil.org/fuse/fs"
+	fusefs "bazil.org/fuse/fs"
 
 	"github.com/schmidma/bsfs/bookstack"
 	"github.com/schmidma/bsfs/filesystem"
@@ -16,14 +16,13 @@ import (
 )
 
 func main() {
-	opts := options.ReadOptions()
-	errors := options.ValidateOptions(opts)
-	if errors != nil {
-		println(errors.Error())
+	opts := options.Read()
+	if err := options.Validate(opts); err != nil {
+		println(err.Error())
 		os.Exit(1)
 	}
 
-	c, err := fuse.Mount(
+	conn, err := fuse.Mount(
 		opts.MountPoint,
 		fuse.FSName("bookstack"),
 		fuse.Subtype("bookstack"),
@@ -31,28 +30,23 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer c.Close()
+	defer conn.Close()
 
-	api := bookstack.NewApi(
-		opts.ApiBaseUrl,
-		opts.ApiTokenId,
-		opts.ApiTokenSecret,
-	)
-	cachedLoader := bookstack.NewBookStackLoader(api)
+	client := bookstack.NewClient(opts.BaseURL, opts.TokenID, opts.TokenSecret)
+	loader := bookstack.NewCachedLoader(client)
 
-	// Handle SIGINT and SIGTERM
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+	shutdown := make(chan os.Signal, 1)
+	signal.Notify(shutdown, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
-		<-sig
+		<-shutdown
 		fuse.Unmount(opts.MountPoint)
 		os.Exit(1)
 	}()
 
-	// Serve the filesystem
 	fmt.Printf("Mounted read-only filesystem at %s\n", opts.MountPoint)
 	fmt.Println("Press Ctrl+C to unmount")
-	if err := fs.Serve(c, filesystem.NewFilesystem(cachedLoader, opts)); err != nil {
+	err = fusefs.Serve(conn, filesystem.New(loader, opts))
+	if err != nil {
 		log.Fatal(err)
 	}
 }

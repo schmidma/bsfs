@@ -1,36 +1,36 @@
 package filesystem
 
-import "bazil.org/fuse/fs"
+import fusefs "bazil.org/fuse/fs"
 
-func loadDirectoryContents(d *Dir) error {
-	if d.entityType == "book" {
-		book, err := d.fs.loader.Book(d.entityId)
+func loadDirectoryContents(dir *Directory) error {
+	switch dir.entityType {
+	case "book":
+		book, err := dir.fs.loader.Book(dir.entityID)
 		if err != nil {
 			return err
 		}
 
-		// Copy book children to entries
-		d.entries = make(map[string]fs.Node)
+		dir.entries = make(map[string]fusefs.Node)
 		for _, child := range book.Contents {
-			if child.Type == "chapter" {
-				dir := chapterToDirectory(child, d.fs)
-				d.entries[dir.name] = dir
-			} else if child.Type == "page" {
-				file := pageToFile(child, d.fs)
-				d.entries[file.name] = file
+			switch child.Type {
+			case "chapter":
+				chapterDir := chapterToDirectory(child, dir.fs)
+				dir.entries[chapterDir.name] = chapterDir
+			case "page":
+				file := pageToFile(child, dir.fs)
+				dir.entries[file.name] = file
 			}
 		}
-	} else if d.entityType == "chapter" {
-		chapter, err := d.fs.loader.Chapter(d.entityId)
+	case "chapter":
+		chapter, err := dir.fs.loader.Chapter(dir.entityID)
 		if err != nil {
 			return err
 		}
 
-		// Copy book children to entries
-		d.entries = make(map[string]fs.Node)
-		for _, child := range chapter.Pages {
-			file := pageToFile(child, d.fs)
-			d.entries[file.name] = file
+		dir.entries = make(map[string]fusefs.Node)
+		for _, page := range chapter.Pages {
+			file := pageToFile(page, dir.fs)
+			dir.entries[file.name] = file
 		}
 	}
 

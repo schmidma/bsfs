@@ -46,7 +46,7 @@ func TestTokenPrecedence(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if opts.ApiTokenId != tc.id || opts.ApiTokenSecret != tc.secret {
+		if opts.TokenID != tc.id || opts.TokenSecret != tc.secret {
 			t.Errorf("unexpected token selection for %v", tc.args)
 		}
 	}

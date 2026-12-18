@@ -8,7 +8,7 @@ type ListResponse struct {
 }
 
 type Book struct {
-	Id        uint64    `json:"id"`
+	ID        uint64    `json:"id"`
 	Name      string    `json:"name"`
 	Slug      string    `json:"slug"`
 	CreatedAt time.Time `json:"created_at"`
@@ -17,7 +17,7 @@ type Book struct {
 }
 
 type Entity struct {
-	Id        uint64    `json:"id"`
+	ID        uint64    `json:"id"`
 	Name      string    `json:"name"`
 	Slug      string    `json:"slug"`
 	CreatedAt time.Time `json:"created_at"`

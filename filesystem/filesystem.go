@@ -5,99 +5,91 @@ import (
 	"os"
 
 	"bazil.org/fuse"
-	"bazil.org/fuse/fs"
+	fusefs "bazil.org/fuse/fs"
 
 	"github.com/schmidma/bsfs/bookstack"
 	"github.com/schmidma/bsfs/options"
 )
 
-type FS struct {
+type BookStackFS struct {
 	loader  *bookstack.CachedLoader
 	options options.Options
 }
 
-type Dir struct {
+type Directory struct {
 	name       string
 	entityType string
-	entityId   uint64
-	entries    map[string]fs.Node
-	fs         *FS
+	entityID   uint64
+	entries    map[string]fusefs.Node
+	fs         *BookStackFS
 }
 
-type File struct {
+type PageFile struct {
 	name   string
-	pageId uint64
-	fs     *FS
+	pageID uint64
+	fs     *BookStackFS
 	size   uint64
 }
 
-func NewFilesystem(loader *bookstack.CachedLoader, options options.Options) *FS {
-	return &FS{
+func New(loader *bookstack.CachedLoader, opts options.Options) *BookStackFS {
+	return &BookStackFS{
 		loader:  loader,
-		options: options,
+		options: opts,
 	}
 }
 
-func (f *FS) Root() (fs.Node, error) {
-
-	books, err := f.loader.AllBooks()
+func (fs *BookStackFS) Root() (fusefs.Node, error) {
+	books, err := fs.loader.AllBooks()
 	if err != nil {
 		return nil, err
 	}
 
-	dir := &Dir{
-		name:       "",
-		entries:    make(map[string]fs.Node),
-		entityType: "",
-		entityId:   0,
-		fs:         f,
+	root := &Directory{
+		entries: make(map[string]fusefs.Node),
+		fs:      fs,
 	}
-
 	for _, book := range books {
-		bookDir := bookToDirectory(book, f)
-		dir.entries[bookDir.name] = bookDir
+		bookDir := bookToDirectory(book, fs)
+		root.entries[bookDir.name] = bookDir
 	}
 
-	return dir, nil
+	return root, nil
 }
 
-func (d *Dir) Attr(ctx context.Context, a *fuse.Attr) error {
-	a.Mode = os.ModeDir | 0555 // Read-only directory
+func (dir *Directory) Attr(ctx context.Context, attr *fuse.Attr) error {
+	attr.Mode = os.ModeDir | 0555 // Read-only directory
 	return nil
 }
 
-func (d *Dir) Lookup(ctx context.Context, name string) (fs.Node, error) {
-	if d.entries == nil {
-		err := loadDirectoryContents(d)
-		if err != nil {
+func (dir *Directory) Lookup(ctx context.Context, name string) (fusefs.Node, error) {
+	if dir.entries == nil {
+		if err := loadDirectoryContents(dir); err != nil {
 			return nil, err
 		}
 	}
 
-	node, ok := d.entries[name]
+	node, ok := dir.entries[name]
 	if !ok {
 		return nil, fuse.ENOENT
 	}
 	return node, nil
 }
 
-func (d *Dir) ReadDirAll(ctx context.Context) ([]fuse.Dirent, error) {
-
-	if d.entries == nil {
-		err := loadDirectoryContents(d)
-		if err != nil {
+func (dir *Directory) ReadDirAll(ctx context.Context) ([]fuse.Dirent, error) {
+	if dir.entries == nil {
+		if err := loadDirectoryContents(dir); err != nil {
 			return nil, err
 		}
 	}
 
 	var dirents []fuse.Dirent
 
-	for name, node := range d.entries {
+	for name, node := range dir.entries {
 		var direntType fuse.DirentType
 		switch node.(type) {
-		case *Dir:
+		case *Directory:
 			direntType = fuse.DT_Dir
-		case *File:
+		case *PageFile:
 			direntType = fuse.DT_File
 		}
 		dirents = append(dirents, fuse.Dirent{Name: name, Type: direntType})
@@ -106,15 +98,14 @@ func (d *Dir) ReadDirAll(ctx context.Context) ([]fuse.Dirent, error) {
 	return dirents, nil
 }
 
-func (f *File) Attr(ctx context.Context, a *fuse.Attr) error {
-	a.Mode = 0444   // Read-only file
-	a.Size = f.size // Rough generic size since we can't know without fetching
-	// TODO - Check if size limits response
+func (page *PageFile) Attr(ctx context.Context, attr *fuse.Attr) error {
+	attr.Mode = 0444 // Read-only file
+	attr.Size = page.size
 	return nil
 }
 
-func (f *File) ReadAll(ctx context.Context) ([]byte, error) {
-	content, err := f.fs.loader.PageContent(f.pageId, f.fs.options.Format)
-	f.size = uint64(len(content))
+func (page *PageFile) ReadAll(ctx context.Context) ([]byte, error) {
+	content, err := page.fs.loader.PageExport(page.pageID, page.fs.options.Format)
+	page.size = uint64(len(content))
 	return content, err
 }
