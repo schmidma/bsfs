@@ -33,7 +33,6 @@ func main() {
 	defer conn.Close()
 
 	client := bookstack.NewClient(opts.BaseURL, opts.TokenID, opts.TokenSecret)
-	loader := bookstack.NewCachedLoader(client)
 
 	shutdown := make(chan os.Signal, 1)
 	signal.Notify(shutdown, syscall.SIGINT, syscall.SIGTERM)
@@ -45,7 +44,7 @@ func main() {
 
 	fmt.Printf("Mounted read-only filesystem at %s\n", opts.MountPoint)
 	fmt.Println("Press Ctrl+C to unmount")
-	err = fusefs.Serve(conn, filesystem.New(loader, opts))
+	err = fusefs.Serve(conn, filesystem.New(client, opts.Format))
 	if err != nil {
 		log.Fatal(err)
 	}

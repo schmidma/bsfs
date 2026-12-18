@@ -1,42 +1,48 @@
 package filesystem
 
-import (
-	"context"
+import "context"
 
-	fusefs "bazil.org/fuse/fs"
-)
+// A bookLoad lasts for one attempt. Closing done publishes err to waiters.
+type bookLoad struct {
+	done chan struct{}
+	err  error
+}
 
-func loadDirectoryContents(ctx context.Context, dir *Directory) error {
-	switch dir.entityType {
-	case "book":
-		book, err := dir.fs.loader.Book(ctx, dir.entityID)
-		if err != nil {
-			return err
+func (dir *Directory) contents(ctx context.Context) (directoryEntries, error) {
+	for {
+		dir.mu.Lock()
+		if entries := dir.entries; entries != nil {
+			dir.mu.Unlock()
+			return entries, nil
 		}
-
-		dir.entries = make(map[string]fusefs.Node)
-		for _, child := range book.Contents {
-			switch child.Type {
-			case "chapter":
-				chapterDir := chapterToDirectory(child, dir.fs)
-				dir.entries[chapterDir.name] = chapterDir
-			case "page":
-				file := pageToFile(child, dir.fs)
-				dir.entries[file.name] = file
+		if load := dir.loading; load != nil {
+			dir.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-load.done:
+				if load.err != nil {
+					return nil, load.err
+				}
+				continue
 			}
 		}
-	case "chapter":
-		chapter, err := dir.fs.loader.Chapter(dir.entityID)
-		if err != nil {
-			return err
-		}
 
-		dir.entries = make(map[string]fusefs.Node)
-		for _, page := range chapter.Pages {
-			file := pageToFile(page, dir.fs)
-			dir.entries[file.name] = file
+		load := &bookLoad{done: make(chan struct{})}
+		dir.loading = load
+		dir.mu.Unlock()
+
+		entries, err := dir.fs.bookEntries(ctx, dir.bookID)
+		dir.mu.Lock()
+		if err == nil {
+			dir.entries = entries
+		} else if ctx.Err() == nil {
+			// Share failures, but let other readers retry an interrupted load.
+			load.err = err
 		}
+		dir.loading = nil
+		close(load.done)
+		dir.mu.Unlock()
+		return entries, err
 	}
-
-	return nil
 }

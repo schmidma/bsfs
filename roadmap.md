@@ -33,12 +33,9 @@ even when editing is supported.
 
 Agreed work, in order. Plan only the first item in detail.
 
-- **Concurrent access.** Keep directory entries, caches and file sizes
-  consistent under parallel searches. Publish complete directories, allow
-  retries after failures and avoid blocking unrelated reads on network I/O.
-  Exercise concurrent lookups, listings and page reads with the race detector.
-- **Filesystem tests.** Cover directory traversal through page export,
-  missing entries and BookStack failures without requiring a live instance.
+- **Filesystem tests.** Cover the read-only tree exposed to FUSE without a
+  live instance or mount. Check listing and lookup agreement, missing
+  entries and how failed page exports affect subsequent reads.
 - **File sizes and reads.** Report the length of the bytes being served
   without fetching every page during directory listings. Searches must find
   text beyond the old end of a page after it grows. Keep already-open files
@@ -70,10 +67,7 @@ Work we want to do but haven't scheduled.
 ### Code structure
 
 - **Books, chapters and pages.** Make the relationships hidden by the generic
-  `Entity` type explicit. Clarify why loading a chapter depends on having
-  already loaded its book.
-- **Filesystem nodes.** Keep node construction and lazy loading together so
-  lookup and directory listing share one way to populate a directory.
+  `Entity` type explicit, including pages nested in a book's chapters.
 - **Mount lifecycle.** Make it easy to follow how foreground and helper
   mounts handle configuration, credentials, startup and shutdown.
 
