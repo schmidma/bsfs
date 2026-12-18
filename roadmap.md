@@ -33,10 +33,6 @@ even when editing is supported.
 
 Agreed work, in order. Plan only the first item in detail.
 
-- **Continuous integration.** Use GitHub Actions on Linux to check formatting,
-  run `go vet ./...` and `go test -race ./...`, and build without requiring
-  a live BookStack instance or a FUSE mount. Test the Go release line in
-  `go.mod` and the latest stable line. Extend Dependabot to workflow actions.
 - **Startup cleanup.** Remove the unused `bazil.org/fuse/fs/fstestutil`
   import from the executable and keep `cachedLoader` local to `main`.
 - **Naming and readability.** Make it easy to follow a FUSE request from
