@@ -4,50 +4,20 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"bazil.org/fuse"
-
-	"github.com/schmidma/bsfs/bookstack"
 )
-
-func testRoot(t *testing.T, mux *http.ServeMux) *Directory {
-	t.Helper()
-	mux.HandleFunc("GET /api/books", func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `{"total":2,"data":[{"id":1,"slug":"first"},{"id":2,"slug":"second"}]}`)
-	})
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
-	client := bookstack.NewClient(server.URL, "id", "secret")
-	root, err := New(client, "md").Root()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root.(*Directory)
-}
-
-func lookupDir(t *testing.T, parent *Directory, name string) *Directory {
-	t.Helper()
-	node, err := parent.Lookup(t.Context(), name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return node.(*Directory)
-}
 
 func TestParallelBookAccess(t *testing.T) {
 	var requests atomic.Int32
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/books/1", func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
-		io.WriteString(w, `{"contents":[
-			{"type":"page","id":3,"slug":"intro"},
-			{"type":"chapter","id":4,"slug":"setup","pages":[{"id":5,"slug":"install"}]}
-		]}`)
+		io.WriteString(w, bookWithChapter)
 	})
 	mux.HandleFunc("GET /api/pages/5/export/markdown", func(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, "# Install")

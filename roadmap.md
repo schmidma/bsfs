@@ -33,9 +33,6 @@ even when editing is supported.
 
 Agreed work, in order. Plan only the first item in detail.
 
-- **Filesystem tests.** Cover the read-only tree exposed to FUSE without a
-  live instance or mount. Check listing and lookup agreement, missing
-  entries and how failed page exports affect subsequent reads.
 - **File sizes and reads.** Report the length of the bytes being served
   without fetching every page during directory listings. Searches must find
   text beyond the old end of a page after it grows. Keep already-open files
