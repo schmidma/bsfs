@@ -1,16 +1,19 @@
-# BookStack FileSystem
+# bsfs - BookStack Filesystem
 
-A [FUSE](https://docs.kernel.org/filesystems/fuse.html) based filesystem which lists the contents of a BookStack instance via REST API exports. This allows browsing of BookStack books, chapters and pages like normal directories & files on a filesystem.
+Mount a BookStack instance as a read-only Linux filesystem. Browse books and chapters as directories and read pages as files. `bsfs` uses [FUSE](https://docs.kernel.org/filesystems/fuse.html) and BookStack's REST API to fetch page exports.
 
-**Note:** This is a demo project to test out the idea, and has been written with lacking expertise of the language & APIs used while also missing tests, so it's prone to issues. Also, this should not be used for backup operations since this uses page exports, which would lack much of the detail and metadata needed for actual BookStack backup.
+This is an independently maintained fork of [BookStack FileSystem](https://codeberg.org/bookstack/filesystem), originally created by [Dan Brown](https://danb.me/). It builds on his [proof of concept](https://www.bookstackapp.com/blog/bookstack-filesystem/) with a focus on reliability, usability and Linux integration. This fork is not affiliated with or officially supported by the BookStack project.
+
+**Development status:** The `main` branch is under active development towards version 2.0.0. Breaking changes are expected until that release. The `v1.0.0` tag marks [Dan Brown's original release](https://codeberg.org/bookstack/filesystem/releases/tag/v1.0.0).
+
+**Do not use `bsfs` for backups.** Page exports omit content and metadata needed to restore a BookStack instance.
 
 ## Requirements
 
 - A linux system to run this on (Only tested on Fedora so far).
 - A BookStack instance, on a relatively recent version (tested on v25.02).
   - Working REST API access credentials for your instance.
-- A built copy of the application.
-  - You can find built binaries on [the releases](https://codeberg.org/bookstack/filesystem/releases) page. 
+- A [build of this fork](#building). The [original project's releases](https://codeberg.org/bookstack/filesystem/releases) do not include changes made in this fork.
 
 ## Usage
 
@@ -61,8 +64,9 @@ go build
 
 ## Contributions
 
-Feel free to raise issues for bugs experienced. I'd also welcome pull requests for fixing issues.
-Issues for feature requests can also be opened but keep in mind the scope of this will be kept fairly narrow to avoid maintenance burden.
+Please report bugs and propose changes in this fork's issue tracker, not the original project's.
+
+This fork is developed with AI assistance. The maintainer is responsible for reviewing, testing and accepting changes.
 
 ## Licensing & Attribution
 
